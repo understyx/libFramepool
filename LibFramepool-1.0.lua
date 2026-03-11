@@ -4,11 +4,7 @@ if not LibFramePool then
     return
 end
 
-local tinsert = table.insert
-local tremove = table.remove
-local pairs, ipairs = pairs, ipairs
-
-LibFramePool.pools = LibFramePool.pools or {}
+LibFramePool.pools = {}
 
 local DEFAULT_SCRIPTS_TO_CLEAR = {
     "OnUpdate", "OnEvent", "OnShow", "OnHide",
@@ -48,21 +44,21 @@ function LibFramePool:Acquire(poolKey, parent)
     end
 
     local frame = tremove(pool.unused)
-    
     if not frame then
-        local frameParent = parent or UIParent
         if pool.factory then
-            frame = pool.factory(frameParent)
+            frame = pool.factory(parent)
         else
-            frame = CreateFrame("Frame", nil, frameParent)
+            frame = CreateFrame("Frame", nil, parent or UIParent)
         end
 
         frame._lfp_poolKey = poolKey
         pool.counts.created = pool.counts.created + 1
     end
 
-    frame:SetParent(parent or UIParent)
-    
+    if parent then
+        frame:SetParent(parent)
+    end
+
     frame:Show()
     frame:SetAlpha(1)
 
@@ -70,10 +66,6 @@ function LibFramePool:Acquire(poolKey, parent)
     pool.active[index] = frame
     frame._lfp_poolIndex = index
     pool.counts.active = pool.counts.active + 1
-
-    if pool.options.onAcquire then
-        pool.options.onAcquire(frame)
-    end
 
     return frame
 end
@@ -90,7 +82,6 @@ function LibFramePool:Release(frame)
 
     local active = pool.active
     local index = frame._lfp_poolIndex
-
     if not index or active[index] ~= frame then
         for i = 1, #active do
             if active[i] == frame then
@@ -142,13 +133,11 @@ function LibFramePool:ResetFrame(frame, pool)
     frame:ClearAllPoints()
     frame:SetAlpha(1)
     frame:SetScale(1)
-    frame:SetFrameStrata("MEDIUM")
+    frame:SetFrameStrata("LOW")
     frame:SetFrameLevel(0)
 
     if pool.options.resetParent then
         frame:SetParent(pool.options.resetParent)
-    else
-        frame:SetParent(nil)
     end
 
     if pool.options.clearScripts then
